@@ -5,6 +5,22 @@ Notable changes to Featherbone. Dates are the day the work landed on
 
 ## Unreleased
 
+* **Building an instance from the one you are signed in to.** The build
+  took a connection on the caller's own instance to say who was asking,
+  and then ended that instance's connection pool, because Postgres
+  copies a database only while nothing is connected to it. `pool.end()`
+  waits for every connection still lent out -- that one included, and it
+  could not go back until the build it had been lent to returned -- so
+  cloning the instance the administrator was signed in to, usually the
+  only source an installation has, hung there and stayed hung. The
+  instance was left holding a pool that had been ended, so every request
+  to it answered "Cannot use a pool after calling end on the pool" until
+  the server was restarted. The build now reads the caller's name and
+  organization without holding a connection at all; a pool leaves the
+  cache before it is ended rather than after, so the next request builds
+  a fresh one; and a source that still has connections of its own is
+  reported as that, rather than as Postgres's "source database ... is
+  being accessed by other users".
 * **Building an instance only offers sources it can be built from.** The
   Create dialog on the Instances screen listed every database on the
   cluster: it concatenated the unregistered databases the Register dialog

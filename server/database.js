@@ -1325,8 +1325,19 @@
             );
 
             if (pool) {
-                await pool.end();
+                /*
+                    Out of the cache before the wait, not after:
+                    `pool.end()` waits for every client still checked
+                    out, and until it resolves this entry hands out a
+                    pool that is already ending, which answers every
+                    connect with "Cannot use a pool after calling end
+                    on the pool" -- for good, if the wait never ends.
+                    Gone from the cache, the next connect builds a
+                    fresh pool instead, and a clone that then finds the
+                    database busy says so plainly.
+                */
                 delete pools[db];
+                await pool.end();
             }
         };
 
