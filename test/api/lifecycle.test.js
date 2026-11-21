@@ -178,6 +178,32 @@ describe("templates and the demo sweep (D.4)", function () {
         assert.equal(audited.rows.length, 1, "and audited");
     });
 
+    it("refuses a source that is not a template or an instance",
+            async function () {
+        // `postgres` is on every cluster and is not Featherbone's
+        let database = FROM_TPL_DB + "x";
+        let resp = await admin.raw("POST", "/admin/instance/provision", {
+            database,
+            name: "Wrong source",
+            service,
+            template: "postgres"
+        });
+
+        assert.equal(resp.status, 400, JSON.stringify(resp.body));
+        assert.match(JSON.stringify(resp.body), /nothing to build from/);
+
+        // Refused before anything was written: no tenant, no database
+        let left = await db.withClient(
+            settings.managerDb,
+            (client) => client.query(
+                "SELECT 1 FROM tenant WHERE pg_database = $1",
+                [database]
+            )
+        );
+
+        assert.equal(left.rows.length, 0, "no tenant row left behind");
+    });
+
     it("the template provisions a new instance", async function () {
         let resp = await admin.raw("POST", "/admin/instance/provision", {
             database: FROM_TPL_DB,
