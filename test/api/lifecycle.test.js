@@ -24,6 +24,7 @@ const {flags} = require("../harness/authority");
 
 const TPL_DB = (settings.testDb + "_tpl").toLowerCase();
 const FROM_TPL_DB = (settings.testDb + "_oftpl").toLowerCase();
+const FROM_SELF_DB = FROM_TPL_DB + "self";
 
 
 async function demoClock(database, isDemo, expiration) {
@@ -37,10 +38,12 @@ async function demoClock(database, isDemo, expiration) {
 }
 
 async function cleanup() {
+    let built = [FROM_TPL_DB, FROM_SELF_DB];
+
     await db.withClient("postgres", async function (client) {
-        await client.query(
-            "DROP DATABASE IF EXISTS " + FROM_TPL_DB + " WITH (FORCE)"
-        );
+        await Promise.all(built.map((name) => client.query(
+            "DROP DATABASE IF EXISTS " + name + " WITH (FORCE)"
+        )));
         await client.query(
             "ALTER DATABASE " + TPL_DB + " IS_TEMPLATE false"
         ).catch(function () {
@@ -54,22 +57,22 @@ async function cleanup() {
         await client.query(
             (
                 "DELETE FROM \"$provision\" WHERE tenant_pk IN (" +
-                "  SELECT _pk FROM tenant WHERE pg_database = $1)"
+                "  SELECT _pk FROM tenant WHERE pg_database = ANY($1))"
             ),
-            [FROM_TPL_DB]
+            [built]
         ).catch(function () {
             return;
         });
         await client.query(
             (
                 "DELETE FROM access_grant WHERE _tenant_tenant_pk IN (" +
-                "  SELECT _pk FROM tenant WHERE pg_database = $1)"
+                "  SELECT _pk FROM tenant WHERE pg_database = ANY($1))"
             ),
-            [FROM_TPL_DB]
+            [built]
         );
         await client.query(
-            "DELETE FROM tenant WHERE pg_database = $1",
-            [FROM_TPL_DB]
+            "DELETE FROM tenant WHERE pg_database = ANY($1)",
+            [built]
         );
     });
 }
@@ -202,6 +205,29 @@ describe("templates and the demo sweep (D.4)", function () {
         );
 
         assert.equal(left.rows.length, 0, "no tenant row left behind");
+    });
+
+    it("builds from the instance the administrator is signed in to",
+            async function () {
+        /*
+            Building ends the source's connection pool, and the build
+            used to hold one of that pool's clients for the caller's
+            identity, so it waited on itself and hung for good.
+        */
+        let resp = await admin.raw("POST", "/admin/instance/provision", {
+            database: FROM_SELF_DB,
+            name: "From the signed-in instance",
+            service,
+            template: settings.testDb
+        });
+
+        assert.equal(resp.status, 200, JSON.stringify(resp.body));
+        assert.equal(resp.body.state, "active");
+
+        // The instance it was cloned from still answers afterwards
+        let listed = await admin.get("/admin/instances");
+
+        assert.ok(listed.services.length, "the source still answers");
     });
 
     it("the template provisions a new instance", async function () {
