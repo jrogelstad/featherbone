@@ -4014,6 +4014,40 @@
                     );
                 }
 
+                /*
+                    The source has to be something this installation
+                    can actually be built from: a database the cluster
+                    marks as a template, or an instance already in the
+                    registry. Any other database on the cluster clones
+                    without complaint and then fails several steps
+                    later inside the clone -- "relation \"$settings\"
+                    does not exist" -- having already written a tenant
+                    row and a provisioning record for a database that
+                    the rollback then drops. Checked here, before
+                    anything is written, so a wrong source costs
+                    nothing but the message.
+                */
+                let usable = await mclient.query(
+                    (
+                        "SELECT 1 FROM pg_database " +
+                        "WHERE datname = $1 AND datistemplate " +
+                        "UNION SELECT 1 FROM tenant " +
+                        "WHERE pg_database = $1 AND NOT is_deleted"
+                    ),
+                    [template]
+                );
+
+                if (!usable.rows.length) {
+                    throw invalid(
+                        "\"" + template + "\" is neither a template on " +
+                        "this cluster nor an instance of this " +
+                        "installation, so there is nothing to build " +
+                        "from. Build a template from an instance " +
+                        "first, or register the database as an " +
+                        "instance."
+                    );
+                }
+
                 await provisionTable(mclient);
 
                 let tenantPk = await manager.addInstance(mclient, {

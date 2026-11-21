@@ -36,6 +36,26 @@
 */
 const adminInstancesPage = {};
 
+/*
+    What a new instance may be cloned from: the databases the cluster
+    marks as templates, and the instances this installation already
+    serves. Nothing else. `databases` is the list of unregistered
+    databases the Register dialog offers, which answers a different
+    question; it used to be concatenated in here, so any database on
+    the cluster could be chosen as a source. One that is not a
+    Featherbone database clones happily and then fails deep in the
+    build with `relation "$settings" does not exist`.
+*/
+function buildSources(data) {
+    let templates = data.templates || [];
+    let instances = data.instances || [];
+    let serving = instances.map((row) => row.database);
+
+    return templates.concat(serving.filter(
+        (name) => name && templates.indexOf(name) === -1
+    ));
+}
+
 /**
     View model for the instances page.
 
@@ -361,11 +381,11 @@ adminInstancesPage.viewModel = function () {
     vm.doCreate = function () {
         let data = vm.overview() || {};
         let services = data.services || [];
-        let templates = data.templates || [];
+        let sources = buildSources(data);
 
         build.name("");
         build.database("");
-        build.template(templates[0] || "");
+        build.template(sources[0] || "");
         build.service(
             services.length
             ? services[0].id
@@ -540,16 +560,7 @@ adminInstancesPage.viewModel = function () {
     vm.createDialog().content = function () {
         let data = vm.overview() || {};
         let services = data.services || [];
-        let templates = data.templates || [];
-        let instances = data.instances || [];
-        let sources = templates.concat(
-            (data.databases || []).filter(
-                (name) => templates.indexOf(name) === -1
-            ),
-            instances.map((row) => row.database).filter(
-                (name) => templates.indexOf(name) === -1
-            )
-        );
+        let sources = buildSources(data);
 
         return m("div", {class: "pure-form pure-form-aligned"}, [
             m("div", {class: "pure-control-group"}, [
