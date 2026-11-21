@@ -1381,7 +1381,27 @@
 
             let create = "CREATE DATABASE %I TEMPLATE %I;";
 
-            await conn1.client.query(create.format([name, source]));
+            await conn1.client.query(
+                create.format([name, source])
+            ).catch(function (err) {
+                /*
+                    Postgres copies a database only while nothing is
+                    connected to it. This process has just let go of
+                    its own connections, so what is left is somebody's
+                    browser or another server; say which database and
+                    what to do, rather than passing on "source database
+                    ... is being accessed by other users".
+                */
+                if (err.code === "55006") {
+                    return Promise.reject(new Error(
+                        "\"" + source + "\" has other connections. " +
+                        "Postgres will not copy a database while " +
+                        "anything is connected to it, so sign out of " +
+                        "it everywhere and build again."
+                    ));
+                }
+                return Promise.reject(err);
+            });
             created = true;
 
             /*

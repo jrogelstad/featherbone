@@ -3652,25 +3652,40 @@
         };
 
         /*
-            A client on the calling instance for the guarded database
-            API, which asks databaseActor who the caller is.
-        */
-        async function callerClient(obj) {
-            let conn = await db.connect(obj.tenant);
+            Who the caller is, in the shape the guarded database API
+            reads it: the database their session is on, their user name
+            and, with no instance of their own (the platform console,
+            G.2), the organization they signed in to.
 
-            conn.client.currentUser = () => obj.user;
-            /*
-                With no instance (the platform console, G.2) the client
-                is the manager's, which is no instance's, so the
-                organization the caller signed in to travels with it
-                for the authority check in databaseActor.
-            */
-            if (!obj.tenant) {
-                conn.client.currentOrganization = () => (
-                    platform.organizationIdOf(obj.identity)
-                );
-            }
-            return conn;
+            A plain object, not a client. `createDatabase` and
+            `deleteDatabase` ask `databaseActor` who the caller is and
+            never query what they are handed, so identity is all it
+            takes -- and a client was the wrong thing to hold, because
+            both of them end the connection pool of the database they
+            are about to clone or drop. Cloning the instance the caller
+            is signed in to is the ordinary case, since it is usually
+            the only source an installation has; `pool.end()` then
+            waited for this very client to be returned, which could not
+            happen until the call it was lent to came back, and the
+            build hung for good with the instance left holding a pool
+            nothing could use again.
+        */
+        function callerIdentity(obj) {
+            return {
+                currentOrganization: function () {
+                    return (
+                        obj.tenant
+                        ? undefined
+                        : platform.organizationIdOf(obj.identity)
+                    );
+                },
+                currentUser: () => obj.user,
+                database: (
+                    obj.tenant
+                    ? obj.tenant.pgDatabase
+                    : undefined
+                )
+            };
         }
 
         /*
@@ -3737,17 +3752,11 @@
                     );
 
                     if (!there.rows.length) {
-                        let conn = await callerClient(obj);
-
-                        try {
-                            await datasource.createDatabase(
-                                conn.client,
-                                row.pg_database,
-                                row.template
-                            );
-                        } finally {
-                            conn.done();
-                        }
+                        await datasource.createDatabase(
+                            callerIdentity(obj),
+                            row.pg_database,
+                            row.template
+                        );
                     }
                     next = "created";
                 } else if (row.state === "created") {
@@ -4014,6 +4023,40 @@
                     );
                 }
 
+                /*
+                    The source has to be something this installation
+                    can actually be built from: a database the cluster
+                    marks as a template, or an instance already in the
+                    registry. Any other database on the cluster clones
+                    without complaint and then fails several steps
+                    later inside the clone -- "relation \"$settings\"
+                    does not exist" -- having already written a tenant
+                    row and a provisioning record for a database that
+                    the rollback then drops. Checked here, before
+                    anything is written, so a wrong source costs
+                    nothing but the message.
+                */
+                let usable = await mclient.query(
+                    (
+                        "SELECT 1 FROM pg_database " +
+                        "WHERE datname = $1 AND datistemplate " +
+                        "UNION SELECT 1 FROM tenant " +
+                        "WHERE pg_database = $1 AND NOT is_deleted"
+                    ),
+                    [template]
+                );
+
+                if (!usable.rows.length) {
+                    throw invalid(
+                        "\"" + template + "\" is neither a template on " +
+                        "this cluster nor an instance of this " +
+                        "installation, so there is nothing to build " +
+                        "from. Build a template from an instance " +
+                        "first, or register the database as an " +
+                        "instance."
+                    );
+                }
+
                 await provisionTable(mclient);
 
                 let tenantPk = await manager.addInstance(mclient, {
@@ -4129,16 +4172,10 @@
                     );
                 }
 
-                let conn = await callerClient(obj);
-
-                try {
-                    await datasource.deleteDatabase(
-                        conn.client,
-                        target.pg_database
-                    );
-                } finally {
-                    conn.done();
-                }
+                await datasource.deleteDatabase(
+                    callerIdentity(obj),
+                    target.pg_database
+                );
 
                 await mclient.query(
                     (

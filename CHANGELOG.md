@@ -5,6 +5,36 @@ Notable changes to Featherbone. Dates are the day the work landed on
 
 ## Unreleased
 
+* **Building an instance from the one you are signed in to.** The build
+  took a connection on the caller's own instance to say who was asking,
+  and then ended that instance's connection pool, because Postgres
+  copies a database only while nothing is connected to it. `pool.end()`
+  waits for every connection still lent out -- that one included, and it
+  could not go back until the build it had been lent to returned -- so
+  cloning the instance the administrator was signed in to, usually the
+  only source an installation has, hung there and stayed hung. The
+  instance was left holding a pool that had been ended, so every request
+  to it answered "Cannot use a pool after calling end on the pool" until
+  the server was restarted. The build now reads the caller's name and
+  organization without holding a connection at all; a pool leaves the
+  cache before it is ended rather than after, so the next request builds
+  a fresh one; and a source that still has connections of its own is
+  reported as that, rather than as Postgres's "source database ... is
+  being accessed by other users".
+* **Building an instance only offers sources it can be built from.** The
+  Create dialog on the Instances screen listed every database on the
+  cluster: it concatenated the unregistered databases the Register dialog
+  offers, which answer a different question, onto the cluster's templates.
+  Choosing one that is not a Featherbone database -- another application's
+  database on the same server -- cloned it without complaint and then
+  failed several steps later inside the clone with `relation "$settings"
+  does not exist`, leaving behind a tenant row and a provisioning record
+  for a database the rollback had already dropped, which the server then
+  reported as unreachable at every start. The dialog now offers the
+  cluster's templates and this installation's own instances, and starts on
+  the first of those rather than on a template that need not be in the
+  list at all; the build itself refuses a source that is neither, before it
+  writes anything. Client change: restart the server.
 * **Adding and removing a package shows that it is working.** Unpacking a
   package and running npm for its libraries can take several seconds with
   nothing on screen. The platform console's "Packages on this server" now
