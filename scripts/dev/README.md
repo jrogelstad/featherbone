@@ -11,7 +11,8 @@ database they are willing to lose.
 | `load.js` | Runs a data script against one instance, optionally clearing it first. Warns, asks, and refuses to run a file that is not marked as a data script. |
 | `help-shots.js` | Retakes the help's screenshots from a running server, as each help folder's `shots.json` says. Besides the screen it can draw callouts on a picture, drag, type and take a printed form (a PDF) as a picture, and a shot names the `setup` of the demo data it needs. Changes no data except the signed-in user's own workbook layouts, which shots that set a filter or sort revert afterwards: run it as a user whose layouts you don't mind losing. Needs Playwright, which is not a dependency (`npm install --no-save playwright && npx playwright install chromium`), and poppler's `pdftoppm` for the printed forms. |
 | `help-shots-stage.js` | Puts the demo in the state those pictures need: the Enterprise edition, work orders released and completed, a taxed, a part-paid and a prepaid invoice, a location controlled site. It posts shipments, invoices and payments, so run it on a throwaway copy of the demo, never one that is kept. |
-| `demo-data/teardrop-campers.sql` | Seventeen months of Road Runner Campers trading history plus the forward order book, built out from the ddom "Teardrop Campers" demo dataset. 271,054 rows, 17 complete months, as-of 2027-06-01. |
+| `demo-data/teardrop-campers.sql` | Seventeen months of Road Runner Campers trading history plus the forward order book, built out from the ddom "Teardrop Campers" demo dataset, with standard operations and eighteen months of accounting closes. About 572,000 rows, 17 complete months, as-of 2027-06-01. |
+| `demo-data/teardrop-campers/` | The data of `teardrop-campers.sql`, in nine parts it includes with `\ir`. Not runnable alone; kept in parts so no one file is too large to copy. `08-standard-operations.sql` and `09-accounting.sql` build on the rows the first seven load (see below). |
 | `demo-data/demo-settings.sql` | Runs by itself after every data script (`--no-settings` skips it). Reads each setting's definition and points every relation (default site, print forms) at a record that exists: refreshes its copy of the name, repoints a missing one by feather and name, code or name, else the only record; fills in a missing default site; says what it could not fix. Safe to repeat. |
 
 ## Retaking the help's pictures
@@ -177,6 +178,71 @@ already in `demo` (`W-00018-1` … `-5`) order for order, requirement sequence f
 requirement sequence, quantity for quantity — and, for the operations, lead time
 for lead time, planned start and end timestamp for timestamp, and the same span in
 days for every order in the group.
+
+## Standard operations
+
+`08-standard-operations.sql`. The three campers are built the same way, so their
+routings share one library of 11 standard operations: ATTACH-FRAME, SIDING,
+INSTALL-CABINETS, INSTALL-ELECTRICAL, INSTALL-WATER, FINAL-ASSY and INSTALL-JACKS
+for the campers; CNC-CUT, VARNISH, WELD and POWDER-COAT for the body, cabinet,
+galley and frame. 23 product operations follow one, and so do the 16,140 work order
+operations exploded from them.
+
+* An operation carries its standard's values (copy-down), except where the product
+  really differs, which stays on the operation as an override: the Rialto's siding
+  and cabinets queue 24 hours, its electrical is half an hour, the body's varnish
+  has no run time, and the body and galley cut their own way. No time, rate or
+  resource changes, so costs and schedules are as loaded; only descriptions and
+  instructions follow the standard (the Quinalt's "Install cabinet" reads "Install
+  cabinets" now).
+* **SIDING has a change waiting**: engineering added a 4 hour queue for the
+  adhesive. "Update products" on it previews the Quinalt and Spartan updating and
+  the Rialto, whose queue is its own, being kept.
+* 1-RR-RIALTO was in item group SA (sub-assembly); it is FG like the other campers.
+* Operations are found by product number and sequence. When routings become
+  records of their own (bom_rev step 3) this part points at the routing operations.
+
+## Accounting
+
+`09-accounting.sql`. Road Runner has closed every month with the Accounting module
+since it went live on the day of its opening count (2025-11-20). Each close is what
+the module writes: journals created as of the month end on the second business day
+after it, posted the next day, the month's invoices and receipts sent with them.
+
+| | |
+| --- | --- |
+| Target | `GL`, file export (kind X), so Post journals and Send documents work with no ledger running. Switch it to Featherbone Finance by changing the kind and giving the url and api key. |
+| Entity | `RRC` Road Runner Campers, Inc., over WH1 |
+| Accounts | 19 maps: inventory by item group (1310 raw, 1320 sub-assembly, 1330 finished), 1340 WIP, 2110 received not invoiced, cost of sales by element (5010-5040), 5110 PPV, 5210-5230 absorbed, 5300 manufacturing variance, 5410 adjustments, 5420 revaluation |
+| Journals | 60: JL-000001 is the go-live journal (opening stock against 3950 Opening balance equity), then inventory, price variance and work order journals for each month, 2025-11 to 2027-05. About 300,000 lines |
+| Posted | Everything through April 2027; the posting cutoff is 2027-04-30. May's three journals (JL-000058 to 60) are New and its documents unsent: Post journals and Send documents as of 2027-05-31 are the next steps |
+| A correction | February 2026's work order journal credited overhead to 6100 after its map was changed by mistake. It was reversed and run again on 2026-03-09 (JL-000013, reversed by JL-000014, run again as JL-000015) |
+| The controller | Grace Okafor, employee 009, sign-in `gokafor` (role accounting_manager, made by `demo-cast.js`). The journals are hers |
+
+**Purchase prices are per stock unit now.** The order lines are in stock units but
+carried the supplier's pack price (underlayment at $80.28 a square foot, the price of
+a 270 foot roll), and receipts had no amount, so there was no price variance to
+measure. Each line is now priced at the supplier's price over its pack size, or at
+standard where that is more than 15% off (a pair priced as each, or a wrong
+standard). On top of that the prices drift by order date: plywood up 4%, then 7%,
+then 5% over standard, aluminum sheet up 3% then 6%, steel tube 8%, suspensions 4%,
+wheels 6% (2027), LED lights 5% down. Receipts take their share of the line amount
+as the receipt service writes it, and order totals and price lists follow. Standard
+costs are unchanged. The open purchase book is about $355,000, $56,833 of it
+overdue (it read $825,000 and $74,294 with pack prices).
+
+**Work order absorption is as of each month end**: an operation absorbs its labor,
+overhead and outside process in the month it finishes, an order is relieved in the
+month it closes, and what is left on it then is the manufacturing variance.
+
+Money is rounded the way the module rounds it, so a journal made here and one the
+module makes from the same rows agree to the cent. Two things that rounding leaves,
+and the load reports: the journals carry inventory $13 off the movements' exact sum,
+and 1,519 closed orders keep a cent or two of work in process ($18 in all), because
+each line is rounded on its own. Both are the module's, not the data's.
+
+The closing checks: every transaction up to the last close is on exactly one
+standing journal and none after it, and every journal balances.
 
 ## The marker
 

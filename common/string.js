@@ -75,7 +75,13 @@
         @return {String}
     */
     String.prototype.toName = function () {
-        return this.replace(/\./g, " _").toCamelCase().toProperCase();
+        /*
+            Upper case the first character before proper casing. Lower casing
+            it would make a lower->upper boundary that was never in the
+            original, and proper case would then split on it: "BOM" became
+            "B OM", "URL" became "U RL".
+        */
+        return this.replace(/\./g, " _").toCamelCase(true).toProperCase();
     };
 
     /**

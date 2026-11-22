@@ -56,7 +56,14 @@ describe("common/string.js", function () {
         assert.equal("URLValue".toSpinalCase(), "urlvalue");
         assert.equal("URLValue".toProperCase(), "URLValue");
         assert.equal("URLValue".toCamelCase(), "uRLValue");
-        assert.equal("HTMLParser".toName(), "H TMLParser");
+        assert.equal("HTMLParser".toName(), "HTMLParser");
+        // A name that is all capitals stays whole
+        assert.equal("BOM".toName(), "BOM");
+        assert.equal("URL".toName(), "URL");
+        assert.equal("ID".toName(), "ID");
+        // A lower->upper boundary still separates, acronym or not
+        assert.equal("customerID".toName(), "Customer ID");
+        assert.equal("bom.itemCode".toName(), "Bom Item Code");
         assert.equal("ID".toCamelCase(), "iD");
         assert.equal("ID".toSnakeCase(), "id");
     });
