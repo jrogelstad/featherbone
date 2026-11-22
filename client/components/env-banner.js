@@ -51,36 +51,69 @@ const envBanner = {};
 envBanner.component = {
     /**
         @method view
-        @return {Object} View, or null when not in test or dev mode
+        @return {Object} View, or null when not in test or dev mode and no
+        business date is set
     */
     view: function () {
-        let mode = f.currentUser().mode;
+        let user = f.currentUser();
+        let mode = user.mode;
+        let pinned = f.businessDate();
+        let bars = [];
         let label;
+        let when;
 
-        if (mode !== "test" && mode !== "dev") {
-            return null;
+        if (mode === "test" || mode === "dev") {
+            label = (
+                mode === "test"
+                ? (
+                    "TEST SYSTEM — this is not the production " +
+                    "database. Anything entered here is test data."
+                )
+                : (
+                    "DEVELOPMENT SYSTEM — this is not the " +
+                    "production database."
+                )
+            );
+
+            bars.push(m("div", {
+                class: "fb-env-banner fb-env-banner-" + mode
+            }, [
+                f.icon("warning", "fb-env-banner-icon", {
+                    "aria-hidden": "true"
+                }),
+                m("span", label)
+            ]));
         }
 
-        label = (
-            mode === "test"
-            ? (
-                "TEST SYSTEM — this is not the production " +
-                "database. Anything entered here is test data."
-            )
-            : (
-                "DEVELOPMENT SYSTEM — this is not the " +
-                "production database."
-            )
-        );
+        /*
+            The business date stands in for today everywhere, so it is
+            said on every screen, in any mode: a date that is not
+            today has to be impossible to miss.
+        */
+        if (pinned) {
+            when = f.parseDate(pinned).toLocaleDateString([], {
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            });
+            bars.push(m("div", {
+                class: "fb-env-banner fb-env-banner-date"
+            }, [
+                f.icon("calendar", "fb-env-banner-icon", {
+                    "aria-hidden": "true"
+                }),
+                m("span", (
+                    "BUSINESS DATE " + when +
+                    " — \"today\" in this system is not the real date."
+                ))
+            ]));
+        }
 
-        return m("div", {
-            class: "fb-env-banner fb-env-banner-" + mode
-        }, [
-            f.icon("warning", "fb-env-banner-icon", {
-                "aria-hidden": "true"
-            }),
-            m("span", label)
-        ]);
+        return (
+            bars.length
+            ? bars
+            : null
+        );
     }
 };
 

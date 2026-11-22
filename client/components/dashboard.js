@@ -690,11 +690,11 @@ function asOfDate(layout) {
     let when = (
         pinned
         ? new Date(String(pinned) + "T00:00:00")
-        : new Date()
+        : f.shiftToBusinessDate(new Date())
     );
 
     if (!Number.isFinite(when.getTime())) {
-        return new Date();
+        return f.shiftToBusinessDate(new Date());
     }
     return when;
 }
@@ -1558,7 +1558,10 @@ registerKpi({
             path: "/data/user-accounts",
             body: {properties: ["id", "created"]}
         };
-        let asOf = (context && context.asOf) || new Date();
+        let asOf = (
+            (context && context.asOf) ||
+            f.shiftToBusinessDate(new Date())
+        );
 
         return f.datasource().request(payload).then(function (rows) {
             let list = rows || [];
@@ -1781,7 +1784,7 @@ function getAsOf() {
 */
 function whenText(value) {
     let when = new Date(value);
-    let now = new Date();
+    let now = f.shiftToBusinessDate(new Date());
     let sameDay = (
         when.getFullYear() === now.getFullYear() &&
         when.getMonth() === now.getMonth() &&
@@ -3075,7 +3078,7 @@ function histogramTile(tile) {
                 size
                 ? draw.columns({
                     asOfLabel: (
-                        asOf === dayText(new Date())
+                        asOf === dayText(f.shiftToBusinessDate(new Date()))
                         ? "Today"
                         : asOfText(asOf)
                     ),

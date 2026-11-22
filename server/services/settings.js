@@ -22,6 +22,7 @@ const {Database} = require("../database");
 const {Events} = require("./events");
 const {Platform} = require("./platform");
 const {Tools} = require("./tools");
+const {BusinessDate: businessDate} = require("../business-date");
 const f = require("../../common/core");
 const config = new Config();
 const events = new Events();
@@ -730,6 +731,69 @@ settings.platformRefusal = async function (client, name, user) {
 };
 
 /**
+    Why a change to the business date must be refused, or undefined.
+
+    The business date pins "today" for the whole instance, so a
+    production database must never be given one through the settings
+    screen or the API: it is accepted only on a test or dev instance
+    (see `mode`). Clearing it is always allowed, and so is resubmitting
+    the value already stored, so saving the address on an instance whose
+    date was set when its demo data was loaded does not trip this.
+
+    @method businessDateRefusal
+    @for Services.Settings
+    @param {Client} client Database client
+    @param {Object} data The globalSettings being saved
+    @return {Promise} String or undefined
+*/
+settings.businessDateRefusal = async function (client, data) {
+    let wanted = (
+        data
+        ? data.businessDate
+        : undefined
+    );
+    let stored;
+    let resp;
+
+    if (wanted === undefined || wanted === null || wanted === "") {
+        return;
+    }
+    if (!businessDate.isValid(wanted)) {
+        return "Business date must be a date written yyyy-mm-dd.";
+    }
+
+    resp = await client.query(
+        "SELECT data FROM \"$settings\" WHERE name = 'globalSettings'"
+    );
+    stored = (
+        resp.rows.length
+        ? resp.rows[0].data
+        : {}
+    );
+    if (typeof stored === "string") {
+        stored = JSON.parse(stored);
+    }
+    if (stored && stored.businessDate === wanted) {
+        return;
+    }
+
+    try {
+        resp = await client.query(
+            "SELECT mode FROM pg_tables, \"$db\" " +
+            "WHERE tablename = '$db' AND schemaname = 'public'"
+        );
+    } catch (ignore) {
+        resp = {rows: []};
+    }
+    if (!resp.rows.length || resp.rows[0].mode === "prod") {
+        return (
+            "A business date can only be set on a test or dev instance, " +
+            "not a production one."
+        );
+    }
+};
+
+/**
     Create or upate settings.
     @method saveSettings
     @for Services.Settings
@@ -865,6 +929,17 @@ settings.saveSettings = async function (obj) {
                 statusCode: 401,
                 message: msg
             });
+        }
+
+        if (!obj.isInternal && name === "globalSettings") {
+            let dateRefusal = await settings.businessDateRefusal(client, d);
+
+            if (dateRefusal) {
+                return Promise.reject({
+                    message: dateRefusal,
+                    statusCode: 400
+                });
+            }
         }
 
         resp = await client.query(sql, [name]);

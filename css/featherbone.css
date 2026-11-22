@@ -2432,6 +2432,10 @@ button:disabled .fb-ipicon,
   background-color: var(--fb-warning);
 }
 
+.fb-env-banner-date {
+  background-color: var(--fb-warning);
+}
+
 .fb-env-banner-icon {
   font-size: 16px;
 }

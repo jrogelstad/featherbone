@@ -11,7 +11,7 @@
 
 process.env.TZ = "America/Chicago";
 
-const {describe, it} = require("node:test");
+const {afterEach, describe, it} = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 
@@ -21,6 +21,12 @@ require(path.join(COMMON, "string.js"));
 require(path.join(COMMON, "number.js"));
 require(path.join(COMMON, "date.js"));
 const f = require(path.join(COMMON, "core.js"));
+const realBusinessDate = f.businessDate;
+
+// Tests that pin the business date put the real hook back afterwards
+afterEach(function () {
+    f.businessDate = realBusinessDate;
+});
 
 describe("common/date.js", function () {
     it("formats local date and date-time strings", function () {
@@ -128,6 +134,36 @@ describe("common/core.js", function () {
         assert.equal(f.today(), new Date().toLocalDate());
         assert.match(f.now(), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
         assert.match(f.now(true), /^\d{4}-\d\d-\d\dT\d\d:\d\d$/);
+    });
+
+    it("today and now follow the business date hook", function () {
+        let real = f.today();
+
+        f.businessDate = () => "2027-06-01";
+        assert.equal(f.today(), "2027-06-01");
+        assert.match(f.now(true), /^2027-06-01T\d\d:\d\d$/);
+        assert.match(f.now(), /^2027-06-0[12]T\d\d:\d\d:\d\d\.\d{3}Z$/);
+        f.businessDate = () => "";
+        assert.equal(f.today(), real);
+    });
+
+    it("shiftToBusinessDate keeps the time of day", function () {
+        let moment = new Date(2026, 10, 22, 15, 43, 12);
+        let shifted;
+
+        assert.equal(f.shiftToBusinessDate(moment), moment);
+        f.businessDate = () => "2027-06-01";
+        shifted = f.shiftToBusinessDate(moment);
+        assert.deepEqual(
+            [
+                shifted.getFullYear(), shifted.getMonth(),
+                shifted.getDate(), shifted.getHours(),
+                shifted.getMinutes(), shifted.getSeconds()
+            ],
+            [2027, 5, 1, 15, 43, 12]
+        );
+        // The original moment is not touched
+        assert.equal(moment.getFullYear(), 2026);
     });
 
     it("netWorkDays counts weekdays inclusive of both ends", function () {

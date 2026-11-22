@@ -5,6 +5,18 @@ Notable changes to Featherbone. Dates are the day the work landed on
 
 ## Unreleased
 
+* **An instance can pin "today".** A new global setting, `businessDate`
+  (`yyyy-mm-dd`, empty by default), makes `f.today()` and `f.now()` answer
+  with that date in the browser and on the server, so a demo anchored on a
+  fixed date no longer needs every date moved forward by hand. New
+  documents, date defaults, revision pickers, currency effective dates and
+  the dashboard's as-of use it; `created`, `updated`, sessions and locks keep
+  the real time. A banner on every screen says when it is on. The settings
+  screen refuses to set it on a production instance (clearing it, or saving
+  the value already stored, is always allowed); the demo data loader writes it
+  straight to the settings row from its anchor. **Run
+  `node install.js --instance <name>`** (new settings property; `Core`
+  3.0.0-alpha.29). See `docs/business-date-plan.md`.
 * **Building an instance from the one you are signed in to.** The build
   took a connection on the caller's own instance to say who was asking,
   and then ended that instance's connection pool, because Postgres
