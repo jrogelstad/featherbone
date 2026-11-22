@@ -2370,14 +2370,16 @@ button:disabled .fb-ipicon,
 .fb-badge {
   --fb-badge-base: var(--fb-badge-color, var(--fb-text-muted));
   display: inline-block;
-  padding: 1px 10px;
+  padding: 0 9px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--fb-badge-base) 55%, transparent);
   background-color: color-mix(in srgb, var(--fb-badge-base) 16%, transparent);
   color: color-mix(in srgb, var(--fb-badge-base) 45%, var(--fb-text));
-  font-size: 90%;
+  font-size: 85%;
   font-weight: 600;
-  line-height: 1.5;
+  /* Under a table row's own line height (1.25) so a badge never makes
+     its row taller than plain text */
+  line-height: 1.1;
   white-space: nowrap;
   vertical-align: middle;
 }
