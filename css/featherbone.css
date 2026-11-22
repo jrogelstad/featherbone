@@ -2362,6 +2362,31 @@ button:disabled .fb-ipicon,
   vertical-align: bottom;
 }
 
+/* Status badge (formats.badge in core.js): an oval holding the status word.
+   The only input is the Style's color, --fb-badge-color; the fill is a light
+   tint of it, the border a stronger one, and the text a mix of it with the
+   page's own text color so gray, orange and green all stay readable in light
+   and dark mode alike. With no style, a neutral gray. */
+.fb-badge {
+  --fb-badge-base: var(--fb-badge-color, var(--fb-text-muted));
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--fb-badge-base) 55%, transparent);
+  background-color: color-mix(in srgb, var(--fb-badge-base) 16%, transparent);
+  color: color-mix(in srgb, var(--fb-badge-base) 45%, var(--fb-text));
+  font-size: 90%;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.fb-badge-field {
+  display: inline-block;
+  padding: 2px 0;
+}
+
 /* Resource / help link cells (f.types.resourceLink in core.js): gap
    between the icon and the label that follows it. Only added when
    there is a label, so an icon-only link isn't pushed off-centre. */

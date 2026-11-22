@@ -553,6 +553,16 @@ formats.icon = {
     default: ""
 };
 
+/*
+    A status shown as a colored oval carrying its word. The value is the
+    label; the color comes from the property's `style`, the same hook an
+    icon uses, so a model names a style and nothing more.
+*/
+formats.badge = {
+    type: "string",
+    default: ""
+};
+
 formats.autonumber = {
     type: "object"
 };
@@ -1030,6 +1040,74 @@ formats.icon.tableData = function (obj) {
             title: obj.title
         });
     }
+};
+
+/*
+    The oval itself. The style's color is handed to the stylesheet as
+    --fb-badge-color and the stylesheet makes the fill, border and text
+    from it, so the same style reads in light and dark mode. Nothing is
+    drawn for an empty label.
+*/
+f.badge = function (label, styleName, title) {
+    let style;
+    let opts = {class: "fb-badge"};
+
+    if (label === undefined || label === null || label === "") {
+        return;
+    }
+    if (styleName) {
+        style = f.getStyle(styleName);
+    }
+    if (style && style.color && style.color !== "inherit") {
+        opts.style = {"--fb-badge-color": style.color};
+    }
+    if (title) {
+        opts.title = title;
+    }
+
+    return m("span", opts, label);
+};
+
+formats.badge.tableData = function (obj) {
+    let cellStyle = obj.options && obj.options.style;
+    let name = "";
+
+    if (obj.prop && obj.prop.style) {
+        name = obj.prop.style();
+    }
+
+    // The oval carries the color, so the cell and its row stay plain
+    if (cellStyle) {
+        delete cellStyle.color;
+        delete cellStyle.backgroundColor;
+        delete cellStyle.fontWeight;
+        delete cellStyle.textDecoration;
+        delete cellStyle["--fb-icon-filter"];
+    }
+
+    return f.badge(obj.value, name, obj.title);
+};
+
+formats.badge.editor = function (options) {
+    let prop = options.prop;
+    let name = "";
+    let title = "";
+    let value = prop();
+
+    if (prop.style) {
+        name = prop.style();
+    }
+    if (prop.title) {
+        title = prop.title();
+    }
+    if (prop.toJSON) {
+        value = prop.toJSON();
+    }
+
+    return m("div", {
+        class: "fb-badge-field",
+        key: options.key
+    }, f.badge(value, name, title));
 };
 
 formats.money.editor = function (options) {
