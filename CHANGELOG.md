@@ -5,6 +5,13 @@ Notable changes to Featherbone. Dates are the day the work landed on
 
 ## Unreleased
 
+* **Status can show as a colored oval.** A new property format, `badge`,
+  draws its value (usually a status word from a calculated property) as an
+  oval colored by the property's `style`, in lists and on forms, so a model
+  names a display style and nothing more. The fill, border and text are made
+  from the style's color, which keeps gray, orange and green readable in light
+  and dark mode. An empty value draws nothing. Client only, nothing to
+  reinstall (`Core` 3.0.0-alpha.30). See `docs/status-badge-plan.md`.
 * **An instance can pin "today".** A new global setting, `businessDate`
   (`yyyy-mm-dd`, empty by default), makes `f.today()` and `f.now()` answer
   with that date in the browser and on the server, so a demo anchored on a

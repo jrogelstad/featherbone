@@ -206,11 +206,124 @@ describe("client/core.js helpers", function () {
     describe("formats", function () {
         it("registers the expected format names", function () {
             assert.deepEqual(Object.keys(f.formats()).sort(), [
-                "autonumber", "cadModel", "color", "dataType", "date",
+                "autonumber", "badge", "cadModel", "color", "dataType", "date",
                 "dateTime", "email", "enum", "gantt", "icon", "image", "lock",
                 "money", "overloadType", "password", "richText", "role",
                 "script", "string", "tel", "textArea", "url", "userAccount"
             ]);
+        });
+
+        describe("badge", function () {
+            before(function () {
+                // Styles as main.js loads them, before anything memoizes them
+                function style(name, color) {
+                    return {data: {
+                        backgroundColor: () => "#FFFFFF",
+                        color: () => color,
+                        fontWeight: () => "normal",
+                        hasBackgroundColor: () => false,
+                        hasColor: () => color !== "",
+                        name: () => name,
+                        underline: () => "none"
+                    }};
+                }
+
+                catalog.register("data", "styles", f.prop([
+                    style("HIGH", "#ff0000"),
+                    style("PLAIN", "")
+                ]));
+            });
+
+            function restore() {
+                return undefined;
+            }
+
+            function prop(value, style, title) {
+                let p = () => value;
+
+                p.style = () => style;
+                p.title = () => title;
+                return p;
+            }
+
+            it("draws the label as an oval colored by its style", function () {
+                let node;
+
+                node = f.formats().badge.tableData({
+                    options: {style: {}},
+                    prop: prop("On hold", "HIGH"),
+                    value: "On hold"
+                });
+                restore();
+                assert.equal(node.tag, "span");
+                assert.equal(node.attrs.className, "fb-badge");
+                assert.equal(node.attrs.style["--fb-badge-color"], "#ff0000");
+                assert.equal(node.children[0].children, "On hold");
+            });
+
+            it("draws nothing for an empty label", function () {
+                let obj = {
+                    options: {style: {}},
+                    prop: prop("", "HIGH"),
+                    value: ""
+                };
+
+                assert.equal(f.formats().badge.tableData(obj), undefined);
+                obj.value = undefined;
+                assert.equal(f.formats().badge.tableData(obj), undefined);
+                restore();
+            });
+
+            it("is neutral without a usable color", function () {
+                let a = f.formats().badge.tableData({
+                    options: {style: {}},
+                    prop: prop("Open", ""),
+                    value: "Open"
+                });
+                let b = f.formats().badge.tableData({
+                    options: {style: {}},
+                    prop: prop("Open", "PLAIN"),
+                    value: "Open"
+                });
+
+                restore();
+                assert.equal(a.attrs.style, undefined);
+                assert.equal(b.attrs.style, undefined);
+            });
+
+            it("leaves the cell and row uncolored", function () {
+                let opts = {style: {
+                    "--fb-icon-filter": "invert(1)",
+                    backgroundColor: "#ffffff",
+                    color: "#ff0000",
+                    fontWeight: "bold",
+                    minWidth: "60px",
+                    textDecoration: "underline none"
+                }};
+
+                f.formats().badge.tableData({
+                    options: opts,
+                    prop: prop("On hold", "HIGH"),
+                    value: "On hold"
+                });
+                restore();
+                assert.deepEqual(opts.style, {minWidth: "60px"});
+            });
+
+            it("shows the same oval on a form", function () {
+                let node = f.formats().badge.editor({
+                    key: "k",
+                    prop: prop("Active", "HIGH", "Order is active")
+                });
+                let oval;
+
+                restore();
+                oval = node.children[0];
+                assert.equal(node.attrs.className, "fb-badge-field");
+                assert.equal(oval.attrs.className, "fb-badge");
+                assert.equal(oval.attrs.title, "Order is active");
+                assert.equal(oval.children[0].children, "Active");
+            });
         });
 
         it("date converts Date objects and blanks", function () {
