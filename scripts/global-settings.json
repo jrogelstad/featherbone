@@ -51,6 +51,10 @@
             "format": "tel",
             "isOrganization": true
         },
+        "businessDate": {
+            "description": "Business date for this instance, written yyyy-mm-dd. When set, new documents, default dates and \"today\" use it instead of the real date. Test and dev instances only; leave empty to use the real date.",
+            "type": "string"
+        },
         "smtpType": {
             "description": "SMTP connection method",
             "type": "string",

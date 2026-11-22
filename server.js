@@ -37,6 +37,7 @@
     const LocalStrategy = require("passport-local").Strategy;
     const MagicLoginStrategy = require("passport-magic-login").default;
     const {Config} = require("./server/config");
+    const {BusinessDate: businessDate} = require("./server/business-date");
     const config = new Config();
     const {Admin} = require("./server/services/admin");
     const {Notify} = require("./server/services/notify");
@@ -3352,6 +3353,23 @@
                     "Could not read who " + user.name +
                     " is signed in as: " + (err.message || err)
                 );
+            }
+        }
+
+        /*
+            The business date the instance has pinned as "today", for
+            the client's own clock. Read fresh, never kept on the
+            session, so a change reaches the next page load.
+        */
+        if (user) {
+            try {
+                who = Object.assign({}, who, {
+                    businessDate: await businessDate.lookup(
+                        await datasource.getPool(req.tenant)
+                    )
+                });
+            } catch (ignore) {
+                who = Object.assign({}, who, {businessDate: ""});
             }
         }
 

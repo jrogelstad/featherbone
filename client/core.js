@@ -1612,7 +1612,7 @@ f.baseCurrency = function (effective) {
     effective = (
         effective
         ? new Date(effective)
-        : new Date()
+        : f.shiftToBusinessDate(new Date())
     );
 
     let current;
@@ -2820,6 +2820,17 @@ f.sendMail = async function (params) {
 
 // Define application state
 f.currentUser = f.prop();
+
+/*
+    The instance's business date comes with the signed-in user (the
+    server reads it from the instance's settings on every connect), so
+    `f.today()` and `f.now()` in the browser agree with the server.
+*/
+f.businessDate = function () {
+    let user = f.currentUser();
+
+    return (user && user.businessDate) || "";
+};
 message = f.prop("");
 
 /*

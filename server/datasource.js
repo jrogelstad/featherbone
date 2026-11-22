@@ -49,6 +49,7 @@
     const {Services} = require("./services/services");
     const {Packages} = require("./services/packages");
     const {Settings} = require("./services/settings");
+    const {BusinessDate: businessDate} = require("./business-date");
     const {Role} = require("./services/role");
     const {Dashboards} = require("./services/dashboards");
     const {Tools} = require("./services/tools");
@@ -3932,6 +3933,40 @@
                 done();
             }
         }
+    };
+
+    /*
+        Every top-level request runs with its instance's business date
+        in force, so `f.today()` and `f.now()` answer for the instance
+        being served (see `business-date.js`). Requests made from inside
+        a request -- triggers, services calling services -- keep the date
+        their caller began with and cost nothing extra.
+    */
+    const requestWithin = that.request;
+
+    that.request = async function (obj, isSuperUser) {
+        let tenant;
+        let pool;
+        let date;
+
+        if (businessDate.inContext()) {
+            return requestWithin(obj, isSuperUser);
+        }
+
+        tenant = obj.tenant;
+        if (!tenant && obj.client && obj.client.tenant) {
+            tenant = obj.client.tenant();
+        }
+        try {
+            pool = await that.getPool(tenant);
+            date = await businessDate.lookup(pool);
+        } catch (ignore) {
+            date = "";
+        }
+
+        return businessDate.run(date, function () {
+            return requestWithin(obj, isSuperUser);
+        });
     };
 
     /**

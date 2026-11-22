@@ -120,6 +120,21 @@
         SCALE_DEFAULT: 8,
 
         /**
+            The business date: a `yyyy-mm-dd` string the instance has
+            pinned as "today", or an empty string for the real clock.
+            A hook. It does nothing here; the client answers from the
+            signed-in user and the server from the instance it is
+            serving (see `server/business-date.js`), because only they
+            know which instance's setting applies.
+
+            @method businessDate
+            @return {String}
+        */
+        businessDate: function () {
+            return "";
+        },
+
+        /**
             Make a deep copy of an object.
 
             @method copy
@@ -279,10 +294,12 @@
             @return {String}
         */
         now: function (local) {
+            let real = that.shiftToBusinessDate(new Date());
+
             if (local) {
-                return (new Date()).toLocalDateTime();
+                return real.toLocalDateTime();
             }
-            return (new Date()).toISOString();
+            return real.toISOString();
         },
 
         /**
@@ -321,13 +338,43 @@
         },
 
         /**
-          Return a date in string format that is the current date.
+          Return a date in string format that is the current date, or the
+          instance's business date when one is set (see `businessDate`).
 
             @method today
             @return {String}
         */
         today: function () {
-            return new Date().toDate().toLocalDate();
+            return that.shiftToBusinessDate(new Date()).toDate().toLocalDate();
+        },
+
+        /**
+            Move a moment onto the business date, keeping its time of
+            day so records still sort in the order they were made.
+            Returns the moment unchanged when no business date is set.
+
+            @method shiftToBusinessDate
+            @param {Date} moment
+            @return {Date}
+        */
+        shiftToBusinessDate: function (moment) {
+            let pinned = that.businessDate();
+            let parts;
+            let ret;
+
+            if (!pinned) {
+                return moment;
+            }
+
+            parts = that.parseDate(pinned);
+            ret = new Date(moment.getTime());
+            ret.setFullYear(
+                parts.getFullYear(),
+                parts.getMonth(),
+                parts.getDate()
+            );
+
+            return ret;
         },
 
         /**
