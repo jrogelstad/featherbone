@@ -30,19 +30,24 @@ const settings = new Settings();
 function fakePool(data) {
     let calls = 0;
 
+    function read(sql) {
+        if (sql.indexOf("globalSettings") < 0) {
+            return Promise.resolve({rows: []});
+        }
+        calls += 1;
+        if (data && data.message) {
+            return Promise.reject(data);
+        }
+        return Promise.resolve({rows: (
+            data === undefined
+            ? []
+            : [{data}]
+        )});
+    }
+
     return {
         calls: () => calls,
-        query: function () {
-            calls += 1;
-            if (data && data.message) {
-                return Promise.reject(data);
-            }
-            return Promise.resolve({rows: (
-                data === undefined
-                ? []
-                : [{data}]
-            )});
-        }
+        connect: () => Promise.resolve({query: read, release: () => undefined})
     };
 }
 

@@ -5,6 +5,12 @@ Notable changes to Featherbone. Dates are the day the work landed on
 
 ## Unreleased
 
+* **Fixed: the upgrade could hang forever.** Reading the business date waited
+  on a lock the installer's own open transaction held on the settings table,
+  and the installer was waiting for that read, so `install.js --manager` (and
+  any instance upgrade) sat idle. The read now gives up after 200 ms and
+  treats it as no business date. Reinstall (`Core` 3.0.0-alpha.31).
+
 * **Status can show as a colored oval.** A new property format, `badge`,
   draws its value (usually a status word from a calculated property) as an
   oval colored by the property's `style`, in lists and on forms, so a model

@@ -73,6 +73,35 @@ businessDate.isValid = function (value) {
     );
 };
 
+/*
+    Read the settings row without ever waiting on a lock. An installer
+    holds locks on this table inside its own transaction while it makes
+    requests on another connection, so a plain read here would wait on its
+    own caller forever.
+*/
+async function readSetting(pool) {
+    let client = await pool.connect();
+    let resp;
+
+    try {
+        await client.query("BEGIN");
+        await client.query("SET LOCAL lock_timeout = '200ms'");
+        resp = await client.query(
+            "SELECT data FROM \"$settings\" WHERE name = 'globalSettings'"
+        );
+        await client.query("COMMIT");
+    } catch (err) {
+        await client.query("ROLLBACK").catch(function () {
+            return;
+        });
+        client.release();
+        return Promise.reject(err);
+    }
+    client.release();
+
+    return resp;
+}
+
 /**
     The instance's business date, or an empty string. Read from the
     instance's own settings through its pool and held briefly.
@@ -92,9 +121,7 @@ businessDate.lookup = async function (pool) {
     }
 
     try {
-        resp = await pool.query(
-            "SELECT data FROM \"$settings\" WHERE name = 'globalSettings'"
-        );
+        resp = await readSetting(pool);
         if (resp.rows.length) {
             data = resp.rows[0].data;
             if (typeof data === "string") {
