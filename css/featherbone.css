@@ -2467,6 +2467,31 @@ button:disabled .fb-ipicon,
   font-size: 16px;
 }
 
+/* Lets the label stay visually centered whether or not a banner has
+   a close button: the text fills the row's remaining width and
+   centers itself within it, rather than the row centering a
+   fixed-width label. */
+.fb-env-banner-text {
+  flex: 1;
+}
+
+/* Close control, business-date bar only (client/components/env-banner.js)
+   -- the mode bar above it is not dismissible, so it has no equivalent. */
+.fb-env-banner-close {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.fb-env-banner-close:hover,
+.fb-env-banner-close:focus {
+  opacity: 1;
+}
+
 /* Connection banner (client/connection-monitor.js) -- same in-flow
    placement as .fb-env-banner above, while the server is unreachable;
    see that component's own comment for why in-flow rather than

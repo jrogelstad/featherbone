@@ -25,6 +25,15 @@
 const envBanner = {};
 
 /**
+    Whether the user has dismissed the business-date bar this session.
+    Deliberately not persisted anywhere (not settings, not
+    localStorage): the business date is easy to forget about, so a
+    browser refresh is meant to bring the bar back rather than
+    remembering it was closed.
+*/
+let dateDismissed = false;
+
+/**
     Persistent, high-contrast banner warning that the current session
     is pointed at a test or development system rather than production.
     Deliberately styled distinctly from the muted inline warning/error
@@ -52,7 +61,7 @@ envBanner.component = {
     /**
         @method view
         @return {Object} View, or null when not in test or dev mode and no
-        business date is set
+        business date is set (or its bar was dismissed)
     */
     view: function () {
         let user = f.currentUser();
@@ -88,9 +97,12 @@ envBanner.component = {
         /*
             The business date stands in for today everywhere, so it is
             said on every screen, in any mode: a date that is not
-            today has to be impossible to miss.
+            today has to be impossible to miss. It can be acknowledged
+            and closed, unlike the mode banner above -- but only for
+            this page load; a refresh brings it back, so it can't be
+            dismissed once and then forgotten for good.
         */
-        if (pinned) {
+        if (pinned && !dateDismissed) {
             when = f.parseDate(pinned).toLocaleDateString([], {
                 day: "numeric",
                 month: "long",
@@ -102,10 +114,23 @@ envBanner.component = {
                 f.icon("calendar", "fb-env-banner-icon", {
                     "aria-hidden": "true"
                 }),
-                m("span", (
+                m("span", {
+                    class: "fb-env-banner-text"
+                }, (
                     "BUSINESS DATE " + when +
                     " — \"today\" in this system is not the real date."
-                ))
+                )),
+                m("button", {
+                    class: "fb-env-banner-close",
+                    type: "button",
+                    title: "Dismiss",
+                    "aria-label": "Dismiss business date banner",
+                    onclick: function () {
+                        dateDismissed = true;
+                    }
+                }, f.icon("close", "fb-env-banner-icon", {
+                    "aria-hidden": "true"
+                }))
             ]));
         }
 
