@@ -3821,6 +3821,10 @@ if (window.location.pathname.slice(
                 f.state().send("preauthorized");
                 await start();
             } else {
+                // Signed out: mount on sign-in even for a link to a form,
+                // which would render before there is any data. The link
+                // is kept in `hash` and followed once signed in.
+                window.location.hash = "#!/sign-in";
                 m.route(document.body, "/sign-in", routes);
                 f.state().resolve("/SignedIn").enter(function () {
                     starting = start();
