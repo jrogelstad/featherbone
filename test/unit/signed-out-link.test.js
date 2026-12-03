@@ -41,4 +41,11 @@ describe("opening a link while signed out", function () {
         assert.ok(captured > -1 && captured < main.indexOf(RESET));
         assert.match(main, /m\.route\.set\(hash\);/);
     });
+
+    it("waits for the app to be built before following it", async function () {
+        let main = await readMain();
+
+        assert.match(main, /return Promise\.all\(fetchRequests\)\.then\(/);
+        assert.match(main, /await initApp\(\);/);
+    });
 });
