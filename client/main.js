@@ -2085,7 +2085,9 @@ function initApp() {
         // No limit on fetch
         fetchRequests.push(ary().fetch({}));
     });
-    Promise.all(fetchRequests).then(function () {
+    // Returned so start() can wait: the ribbon and account menu are made
+    // in here, and a link followed on sign-in needs them to exist
+    return Promise.all(fetchRequests).then(function () {
         isAdmin = (
             f.currentUser().isAdmin ||
             f.currentUser().isSuper
@@ -3694,7 +3696,7 @@ async function start() {
         loadNavigationCategories
     ]);
     applyProfileZoom();
-    initApp();
+    await initApp();
 }
 
 // Connect
