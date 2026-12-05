@@ -15,6 +15,7 @@
     "logZippedArchive": false,
     "logSilent": false,
     "mode": "prod",
+    "packageStore": true,
     "passwordLength": 0,
     "pgCryptoKey": "",
     "demoGraceDays": 30,

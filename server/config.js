@@ -118,6 +118,7 @@
                 managerDatabase: MANAGER_DEFAULT,
                 mode: "prod",
                 modulesDir: "./modules",
+                packageStore: true,
                 passwordLength: 0,
                 pgCryptoKey: "",
                 pgHost: "127.0.0.1",
