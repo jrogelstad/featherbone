@@ -5,6 +5,16 @@ Notable changes to Featherbone. Dates are the day the work landed on
 
 ## Unreleased
 
+* **Installed packages survive a redeploy.** Every package installed on the
+  server (from the console or `install.js --package`) is also kept in the
+  manager's `"$package"` table, `node_modules` included, and a server that
+  finds one missing from `modulesDir` -- as after a NodeChef redeploy --
+  puts it back at boot without npm. A copy failing its checksum is logged
+  and skipped; removing a package removes its copy. `packageStore: false`
+  turns it off. The table is made on first install; reinstall to pick up
+  the code (`Core` 3.0.0-alpha.32). Packages installed before this are not
+  in the store until installed again.
+
 * **Fixed: the upgrade could hang forever.** Reading the business date waited
   on a lock the installer's own open transaction held on the settings table,
   and the installer was waiting for that read, so `install.js --manager` (and
