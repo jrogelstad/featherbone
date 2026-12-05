@@ -62,6 +62,13 @@ const SKIP = SKIP_ASKED.split(",").map(
     (part) => part.trim()
 ).filter((part) => part !== "");
 
+/*
+    Tests clean up a package by deleting its files, which the package
+    store would undo at the next scan. Off for every process a run
+    starts; api/package-store turns it on for its own node.
+*/
+process.env.packageStore = "false";
+
 const UNIT_DIRS = ["unit"];
 const MODES = ["all", "core", "unit", "integration"];
 const INTEGRATION_DIRS = ["api"];

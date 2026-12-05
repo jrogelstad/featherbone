@@ -48,6 +48,7 @@
     const {Routes} = require("./services/routes");
     const {Services} = require("./services/services");
     const {Packages} = require("./services/packages");
+    const {PackageStore} = require("./services/package-store");
     const {Settings} = require("./services/settings");
     const {BusinessDate: businessDate} = require("./business-date");
     const {Role} = require("./services/role");
@@ -88,6 +89,7 @@
     const pdf = new PDF();
     const mail = new Mail();
     const packages = new Packages();
+    const packageStore = new PackageStore(packages);
     const tenants = [];
 
     /*
@@ -153,19 +155,53 @@
     // of deadlocking on its own build
     let dbBuilding = {};
 
-    let packagesScanned = false;
+    let packagesScanned;
 
     /*
-        The package index, read once per process. Both the registry
-        build and `install` need it -- install because what it will
-        refuse depends on what this server holds, and it may be the
-        first thing a process does.
+        The package store (manager "$package"), or nothing when
+        `packageStore` is false. A missing manager is not an error.
     */
-    async function ensurePackagesScanned() {
-        if (!packagesScanned) {
-            packagesScanned = true;
-            packages.scan((await config.read()).modulesDir);
+    async function withPackageStore(conf, action) {
+        let conn;
+
+        if (conf.packageStore === false) {
+            return undefined;
         }
+        conn = await db.connect();
+        return action(conn.client).finally(() => conn.done());
+    }
+
+    /*
+        The package index, read once per process after restoring any
+        kept package the disk lost. Both the registry build and
+        `install` need it -- install because what it will refuse
+        depends on what this server holds, and it may be the first
+        thing a process does.
+    */
+    function ensurePackagesScanned() {
+        if (!packagesScanned) {
+            packagesScanned = (async function () {
+                let conf = await config.read();
+
+                try {
+                    await withPackageStore(
+                        conf,
+                        (client) => packageStore.restore(
+                            client,
+                            conf.modulesDir
+                        )
+                    );
+                } catch (err) {
+                    if (err.code !== "3D000") {
+                        console.error(
+                            "Package store not read: " + err.message
+                        );
+                    }
+                }
+                packages.scan(conf.modulesDir);
+            }());
+        }
+        return packagesScanned;
     }
 
     const TRIGGER_BEFORE = 1;
@@ -1054,8 +1090,21 @@
     */
     that.removePackage = async function (name, version) {
         let conf = await config.read();
+        let done = packages.remove(name, version, {dir: conf.modulesDir});
+        let lost = await withPackageStore(
+            conf,
+            (client) => packageStore.remove(client, name, version)
+        ).then(() => undefined, (err) => err);
 
-        return packages.remove(name, version, {dir: conf.modulesDir});
+        if (lost) {
+            throw new Error(
+                name + " " + version + " left this server but not the " +
+                "package store, so a restart brings it back: " +
+                lost.message
+            );
+        }
+
+        return done;
     };
 
     /**
@@ -1064,15 +1113,36 @@
         @method installPackage
         @param {String} source Archive or directory
         @param {Object} [options]
-        @return {Promise} {name, version, dir, libraries}
+        @param {String} [options.user] Recorded with the stored copy
+        @return {Promise} {name, version, dir, libraries, stored}
     */
     that.installPackage = async function (source, opts) {
         let conf = await config.read();
+        let user;
+        let done;
 
-        return packages.install(source, Object.assign(
+        opts = opts || {};
+        user = opts.user;
+        done = packages.install(source, Object.assign(
             {dir: conf.modulesDir},
-            opts || {}
+            opts
         ));
+
+        // Installed either way; a failed save only costs durability
+        try {
+            done.stored = Boolean(await withPackageStore(
+                conf,
+                (client) => packageStore.save(client, done, user)
+            ));
+        } catch (err) {
+            console.error(
+                "Package store: " + done.name + " " + done.version +
+                " not saved: " + err.message
+            );
+            done.stored = false;
+        }
+
+        return done;
     };
 
     that.packageDir = function (name, version) {

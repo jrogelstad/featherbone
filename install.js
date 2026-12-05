@@ -28,6 +28,7 @@
     const {Installer} = require("./server/services/installer");
     const {Manager} = require("./server/services/manager");
     const {Packages} = require("./server/services/packages");
+    const {PackageStore} = require("./server/services/package-store");
     const datasource = require("./server/datasource");
     const format = require("pg-format");
     const path = require("path");
@@ -36,6 +37,7 @@
     const installer = new Installer();
     const manager = new Manager();
     const packages = new Packages();
+    const packageStore = new PackageStore(packages);
     const config = new Config();
 
     let conf;
@@ -57,12 +59,13 @@
     let targetDb;
     /*
         Install and Deploy are two acts (ADR-002 section 6). Install
-        puts a package's files on this server and touches no database;
-        Deploy applies one installed (module, version) to one database
-        and records it there. `--package` and `--packages` are the
-        first, `--deploy` the second; with none of them this is the
-        ordinary framework install, which is Install and Deploy of the
-        framework's own manifest in one action.
+        puts a package's files on this server and touches no instance,
+        only the manager's package store; Deploy applies one installed
+        (module, version) to one database and records it there.
+        `--package` and `--packages` are the first, `--deploy` the
+        second; with none of them this is the ordinary framework
+        install, which is Install and Deploy of the framework's own
+        manifest in one action.
     */
     let packageSrc;
     let isDeploy = false;
@@ -189,9 +192,44 @@
     }
 
     /*
+        The manager's package store, which a wiped modules directory is
+        restored from. Failing to reach it is a warning, not an error.
+    */
+    async function withStore(resp, action) {
+        let mclient;
+
+        if (resp.packageStore === false) {
+            return undefined;
+        }
+        mclient = new Client({
+            database: config.managerDatabase(resp),
+            host: resp.pgHost,
+            password: superpwd || resp.pgPassword,
+            port: resp.pgPort,
+            user: superuser || resp.pgUser
+        });
+        try {
+            await mclient.connect();
+            return await action(mclient);
+        } catch (err) {
+            console.warn("Package store: " + err.message);
+            return undefined;
+        } finally {
+            await mclient.end();
+        }
+    }
+
+    function restoreKept(resp) {
+        return withStore(
+            resp,
+            (mclient) => packageStore.restore(mclient, resp.modulesDir)
+        );
+    }
+
+    /*
         Install (ADR-002 section 6): register a package's files on this
-        server. No database changes, so this needs neither a connection
-        nor a target; Deploy is what reaches a database.
+        server and keep a copy in the package store. No instance
+        changes; Deploy is what reaches one.
     */
     async function installPackage() {
         let resp = await config.read();
@@ -205,6 +243,14 @@
             force,
             say: console.log
         });
+        let kept = await withStore(
+            resp,
+            (mclient) => packageStore.save(
+                mclient,
+                done,
+                superuser || resp.pgUser
+            )
+        );
 
         console.log(
             "Installed " + done.name + " " + done.version + " at " +
@@ -214,6 +260,12 @@
                 : ""
             )
         );
+        if (!kept && resp.packageStore !== false) {
+            console.warn(
+                "Not kept in the package store: it will not survive " +
+                "a redeploy that wipes " + where
+            );
+        }
         console.log(
             "Nothing is deployed yet. Apply it to a database with " +
             "`node install.js --deploy " + done.name + "@" +
@@ -226,6 +278,7 @@
         let where = resp.modulesDir;
         let found;
 
+        await restoreKept(resp);
         packages.scan(where);
         found = packages.installed();
 
@@ -355,6 +408,7 @@
 
         if (deployName) {
             isDeploy = true;
+            await restoreKept(conf);
             dir = resolveDeploy(conf);
             console.log(
                 "Deploying " + deployName + " " + deployVersion +
@@ -1086,8 +1140,8 @@
     // Real work starts here
     /*
         Install and the package listing are the server's own business
-        and never open a database (ADR-002 section 6), so they answer
-        on their own and stop.
+        and open no instance (ADR-002 section 6), so they answer on
+        their own and stop.
     */
     if (listPackages) {
         showPackages().then(() => process.exit()).catch(error);

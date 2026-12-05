@@ -650,6 +650,19 @@ to the code deployed into the database, so existing installations work
 unchanged until they are repackaged. `modulesDir` in `config.json`
 moves the directory.
 
+Each installed version is also kept in the manager, in the `"$package"`
+table: the version directory as it stands after `npm install`, tarred
+and gzipped, with its SHA-256. A host that wipes its disk on redeploy
+(NodeChef) gets every kept package back the first time the server or
+`install.js --deploy`/`--packages` looks at the modules directory: what
+is missing is unpacked, with no npm, and a copy that fails its checksum
+is logged and skipped. Removing a package removes its row. The table is
+made on first install; `packageStore: false` turns this off. Write
+access to `"$package"` is code execution at the next boot, the same
+trust as the modules directory itself, so keep it out of reach: it has
+no feather and no route. A package installed while other nodes run
+reaches them on their next restart.
+
 A service row belonging to **no module** is not loaded and is not
 carried forward (ADR-002 question 6): such a row is source code in a
 table, executed by the server, outside any module and so outside any

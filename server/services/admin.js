@@ -3429,7 +3429,8 @@
             });
 
             done = await datasource.installPackage(data.source, {
-                force: data.force === true
+                force: data.force === true,
+                user: obj.user
             });
 
             await manager.run((mclient) => manager.audit(mclient, {
@@ -3446,6 +3447,7 @@
             return {
                 libraries: done.libraries,
                 name: done.name,
+                stored: done.stored,
                 version: done.version
             };
         };
